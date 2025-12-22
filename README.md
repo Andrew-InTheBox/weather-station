@@ -26,6 +26,142 @@ This project uses Apache Airflow to fetch weather data from the Weather.com PWS 
 - Docker Compose (or `docker compose` plugin)
 - Weather.com API key ([get one here](https://www.wunderground.com/pws/overview))
 
+---
+
+# Ambient Weather → Weather Underground Setup (Prerequisites)
+
+This guide covers **only** the steps required to:
+- Register your Ambient Weather station
+- Connect it to Weather Underground (WU)
+- Obtain the API key needed for downstream usage
+
+Once completed, your station will be ready to use with any existing tooling (e.g., cloning and running a prebuilt Docker/Airflow setup).
+
+---
+
+## Overview
+
+**Data flow established in this setup:**
+
+```
+Ambient Weather Station
+        ↓
+AmbientWeather.net
+        ↓ (WU Station ID + Station Key)
+Weather Underground / Weather.com
+```
+
+---
+
+## Prerequisites
+
+- Ambient Weather–brand weather station (console or gateway)
+- Wi-Fi network with internet access
+- Account on:
+  - AmbientWeather.net
+  - Weather Underground
+
+---
+
+## Step 1: Register Your Station on AmbientWeather.net
+
+1. Power on your Ambient Weather console or gateway.
+2. Connect it to Wi-Fi using the Ambient Weather mobile app or the console's Wi-Fi setup menu.
+3. Log into your AmbientWeather.net account.
+4. Navigate to:
+
+   ```
+   https://ambientweather.net/devices
+   ```
+
+5. Confirm your device appears in the **Devices** list.
+   - Verify:
+     - Device name
+     - MAC address
+     - Live data updating
+
+**Result:**
+Your station is now actively uploading data to AmbientWeather.net.
+
+---
+
+## Step 2: Create a Weather Underground (WU) Station
+
+1. Log into your Weather Underground account.
+2. Create a **Personal Weather Station (PWS)**.
+3. Record the following credentials:
+   - **Station ID** (example: `KMOKANSA763`)
+   - **Station Key** (keep this secret)
+
+These credentials uniquely identify your station within the Weather Underground ecosystem.
+
+---
+
+## Step 3: Connect AmbientWeather.net to Weather Underground
+
+1. In AmbientWeather.net, open:
+
+   ```
+   Devices → [Your Device]
+   ```
+
+2. Locate the **Weather Underground (WU)** integration option.
+3. Enter:
+   - WU Station ID
+   - WU Station Key
+4. Save the configuration.
+
+**Result:**
+AmbientWeather.net now forwards your station's observations to Weather Underground automatically.
+
+---
+
+## Step 4: Verify Weather Underground Data Flow
+
+1. Open your station's public WU page:
+
+   ```
+   https://www.wunderground.com/pws/<YOUR_STATION_ID>
+   ```
+
+2. Confirm:
+   - Current conditions are visible
+   - Observation timestamps are updating
+
+This confirms the Ambient → Weather Underground connection is working.
+
+---
+
+## Step 5: Obtain a Weather.com / WU API Key
+
+To access your station data programmatically:
+
+1. Log into your Weather.com / Weather Underground account.
+2. Navigate to **Account / Member Settings**.
+3. Create or retrieve an **API Key** for PWS data access.
+4. Store the key securely (for example, as an environment variable):
+
+   ```bash
+   export WEATHER_API_KEY=your_api_key_here
+   ```
+
+**Note:**
+The API key is associated with your Weather.com / WU account, not directly with AmbientWeather.net.
+
+---
+
+## Completion Checklist
+
+- [ ] Station visible and updating on AmbientWeather.net
+- [ ] Weather Underground PWS created
+- [ ] AmbientWeather.net connected to WU via Station ID + Key
+- [ ] Live data visible on wunderground.com
+- [ ] Weather.com / WU API key obtained
+
+Once all items above are complete, your station is ready for use with downstream tooling.
+
+---
+
 ## Setup Instructions
 
 ### 1. Clone the Repository
