@@ -33,7 +33,10 @@ def insert_into_db(station_id):
         solarRadiation, lon, realtimeFrequency, epoch, lat, uv, winddir, humidity,
         qcStatus, temp, heatIndex, dewpt, windChill, windSpeed, windGust, pressure,
         precipRate, precipTotal, elev, source_station_id
-    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
+    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+    -- The API returns the latest observation, which is often unchanged since the
+    -- previous 5-minute fetch; skip it instead of storing a duplicate.
+    ON CONFLICT (stationid, obstimeutc) DO NOTHING;
     """
 
     pg_hook.run(insert_query, parameters=(
