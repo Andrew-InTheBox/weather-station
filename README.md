@@ -263,6 +263,16 @@ docker compose logs -f airflow-scheduler
 docker compose logs -f airflow-worker
 ```
 
+### Log retention
+
+The DAG runs every 5 minutes, which produces hundreds of log files a day. To keep them from filling the disk:
+
+- The `airflow-log-cleanup` service deletes task and scheduler logs older than `AIRFLOW_LOG_RETENTION_DAYS` (default 14, set in `.env`) every hour, and removes the empty run directories they leave behind.
+- Docker container logs are capped at 3 × 10 MB per service.
+- `logs/dag_processor_manager/` is rotated by Airflow itself (about 600 MB max).
+
+Check the cleanup with `docker compose logs airflow-log-cleanup`.
+
 ### Stop all services
 
 ```bash
