@@ -270,6 +270,7 @@ The DAG runs every 5 minutes, which produces hundreds of log files a day. To kee
 - The `airflow-log-cleanup` service deletes task and scheduler logs older than `AIRFLOW_LOG_RETENTION_DAYS` (default 14, set in `.env`) every hour, and removes the empty run directories they leave behind.
 - Docker container logs are capped at 3 × 10 MB per service.
 - `logs/dag_processor_manager/` is rotated by Airflow itself (about 600 MB max).
+- Once a day the same service runs `airflow db clean` to purge Airflow metadata (DAG runs, task instances, jobs, audit log) older than `AIRFLOW_DB_RETENTION_DAYS` (default 30). Run history older than that disappears from the UI; weather data in the warehouse database is not affected.
 
 Check the cleanup with `docker compose logs airflow-log-cleanup`.
 

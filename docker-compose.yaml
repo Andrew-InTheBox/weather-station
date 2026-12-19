@@ -196,30 +196,66 @@ services:
       airflow-init:
         condition: service_completed_successfully
 
-  # Deletes Airflow task/scheduler log files older than AIRFLOW_LOG_RETENTION_DAYS
-  # (default 14) and removes the empty run_id directories they leave behind.
-  # Runs once at startup, then hourly.
+  # Housekeeping, runs once at startup and then on a schedule:
+  # - hourly: deletes Airflow task/scheduler log files older than
+  #   AIRFLOW_LOG_RETENTION_DAYS (default 14) and the empty run_id directories
+  #   they leave behind.
+  # - daily: purges metadata DB rows (dag runs, task instances, jobs, audit log)
+  #   older than AIRFLOW_DB_RETENTION_DAYS (default 30). Weather data lives in a
+  #   separate database and is not touched.
   airflow-log-cleanup:
     image: ${AIRFLOW_IMAGE_NAME:-apache/airflow:2.7.0}
     user: "${AIRFLOW_UID:-50000}:0"
-    entrypoint: /bin/bash
+    # Uses the image's default entrypoint (it registers AIRFLOW_UID as a user,
+    # which the airflow CLI needs); it hands "bash -c ..." straight to bash.
     environment:
+      <<: *airflow-common-env
       RETENTION_DAYS: ${AIRFLOW_LOG_RETENTION_DAYS:-14}
+      DB_RETENTION_DAYS: ${AIRFLOW_DB_RETENTION_DAYS:-30}
     command:
+      - bash
       - -c
       - |
         trap exit INT TERM
+        hour=0
         while true; do
           echo "$$(date -u) Removing Airflow logs older than $${RETENTION_DAYS} days"
           find /opt/airflow/logs -type f -name '*.log' -mtime +$${RETENTION_DAYS} -delete
           find /opt/airflow/logs -mindepth 1 -type d -empty -mmin +60 -delete
           echo "$$(date -u) Log dir size: $$(du -sh /opt/airflow/logs | cut -f1)"
+          if (( hour % 24 == 0 )); then
+            cutoff=$$(date -u -d "-$${DB_RETENTION_DAYS} days" '+%Y-%m-%d %H:%M:%S+00:00')
+            echo "$$(date -u) Purging metadata DB records older than $${cutoff}"
+            # In Airflow 2.7.0, `db clean --skip-archive` deletes the rows but then
+            # crashes dropping its temporary _airflow_deleted__* table, aborting
+            # any tables after it. So clean one table per call, then drop the
+            # leftover temp tables. Celery result tables are cleaned with SQL.
+            for t in dag_run task_instance job log session task_fail callback_request \
+                     dataset_event import_error sla_miss task_reschedule xcom; do
+              airflow db clean --clean-before-timestamp "$${cutoff}" --skip-archive --yes \
+                --tables "$$t" 2>&1 | grep -E '^Found [0-9]+ rows|Error' \
+                | grep -v UnboundExecutionError | sed "s/^/  $$t: /"
+            done
+            db="$${AIRFLOW__DATABASE__SQL_ALCHEMY_CONN/+psycopg2/}"
+            for tmp in $$(psql -tA "$$db" -c "select tablename from pg_tables where tablename like '\_airflow\_deleted\_\_%'"); do
+              psql -q "$$db" -c "DROP TABLE \"$$tmp\""
+            done
+            psql -q "$$db" \
+              -c "DELETE FROM celery_taskmeta WHERE date_done < '$${cutoff}'" \
+              -c "DELETE FROM celery_tasksetmeta WHERE date_done < '$${cutoff}'" \
+              || echo "$$(date -u) celery result cleanup failed (will retry tomorrow)"
+            echo "$$(date -u) Metadata DB size: $$(psql -tA "$$db" -c 'select pg_size_pretty(pg_database_size(current_database()))')"
+          fi
+          hour=$$(( hour + 1 ))
           sleep 3600 & wait $$!
         done
     volumes:
       - ${AIRFLOW_PROJ_DIR:-.}/logs:/opt/airflow/logs
     restart: always
     logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   airflow-init:
     <<: *airflow-common
